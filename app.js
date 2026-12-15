@@ -261,10 +261,18 @@
       const badge = document.getElementById("mode-badge");
       if (isLive) {
         badge.classList.add("live");
-        badge.textContent = "LIVE (20s Auto-Sync)";
+        badge.textContent = "LIVE (20s Meta Direct)";
       } else {
-        badge.classList.remove("live");
-        badge.textContent = "Snapshot Mode (Laptop Offline)";
+        const ageMin = data.generated_at_ist
+          ? (Date.now() - new Date(data.generated_at_ist).getTime()) / 60000
+          : 999;
+        if (ageMin <= 5) {
+          badge.classList.add("live");
+          badge.textContent = "LIVE Auto-Sync (20s)";
+        } else {
+          badge.classList.remove("live");
+          badge.textContent = "Snapshot Mode (Laptop Offline)";
+        }
       }
       document.getElementById("meta-stamp").textContent =
         `Synced: ${formatIst(data.generated_at_ist)} IST`;
