@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IG_Autopilot — Timetable, Live Reel Views & Growth Tracker</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>IG_Autopilot Growth Tracker</h1>
+      <p id="meta-stamp" class="muted">Loading stats...</p>
+    </div>
+    <div class="top-right">
+      <span class="badge" id="mode-badge">Live Mobile & Web View</span>
+      <div id="local-actions" class="actions hidden">
+        <a class="btn primary" href="/oauth/start">Meta OAuth</a>
+        <button class="btn" id="btn-prep">Run Prep</button>
+        <button class="btn" id="btn-dry-pub">Dry-Run</button>
+        <button class="btn accent" id="btn-insights">Sync Insights</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpis" id="kpi-grid"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>📅 Reels Timetable &amp; Live Links</h2>
+          <p class="muted">Har page ka scheduled time, sequence #, Instagram link aur live views</p>
+        </div>
+        <div class="filters">
+          <select id="tt-account-filter">
+            <option value="all">All Pages</option>
+          </select>
+          <select id="tt-status-filter">
+            <option value="all">All Status</option>
+            <option value="PUBLISHED">Posted</option>
+            <option value="PREPARED">Queued</option>
+            <option value="FAILED">Failed</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th>Page #</th>
+              <th>IST Time</th>
+              <th>Seq</th>
+              <th>Status</th>
+              <th>Hook &amp; Source</th>
+              <th>Reel Link</th>
+              <th>Views</th>
+              <th>Reach</th>
+              <th>Likes</th>
+              <th>Shares</th>
+              <th>Saves</th>
+              <th>Avg Watch</th>
+            </tr>
+          </thead>
+          <tbody id="timetable-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>🚀 Follower-Growth Story Playbook (Daily)</h2>
+          <p class="muted">Reels post hone ke 15 min baad Story share + Poll/CTA lagane se followers tezi se badhte hain</p>
+        </div>
+      </div>
+      <div id="story-grid" class="story-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>📊 Pages #1–#12 &amp; Sequence Integrity</h2>
+          <p class="muted">Duplicate-free queue, Drive stock aur 50K followers target progress</p>
+        </div>
+        <select id="phase-filter">
+          <option value="all">All 12 Pages</option>
+          <option value="1">Phase 1 (Top 6)</option>
+          <option value="2">Phase 2 (Next 6)</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Page</th>
+              <th>Status</th>
+              <th>Followers (50K Goal)</th>
+              <th>Total Views</th>
+              <th>Posted</th>
+              <th>Queued</th>
+              <th>Drive Left</th>
+              <th>Dups Blocked</th>
+              <th>IST Timetable</th>
+            </tr>
+          </thead>
+          <tbody id="accounts-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card chart-card">
+      <div class="card-head">
+        <h2>📈 Views &amp; Followers Overview</h2>
+      </div>
+      <canvas id="followersChart" height="110"></canvas>
+    </section>
+
+    <pre id="action-log" class="log-box hidden"></pre>
+  </main>
+</body>
+</html>

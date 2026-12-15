@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IG_Autopilot OAuth Receiver</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1120; color: #f8fafc; padding: 2rem; }
+    .box { max-width: 720px; margin: 2rem auto; background: #111827; border: 1px solid #1f2937; border-radius: 12px; padding: 1.5rem; }
+    code { display: block; background: #020617; padding: 0.9rem; border-radius: 8px; word-break: break-all; margin: 1rem 0; color: #38bdf8; }
+    button { background: #0284c7; color: #fff; border: 0; padding: 0.6rem 1rem; border-radius: 8px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Meta OAuth Callback</h2>
+    <p id="status">Checking redirect parameters...</p>
+    <code id="code-box"></code>
+    <button id="copy-btn" hidden>Copy Command</button>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+    const err = params.get("error_description") || params.get("error");
+    const statusEl = document.getElementById("status");
+    const codeBox = document.getElementById("code-box");
+    const copyBtn = document.getElementById("copy-btn");
+    if (err) {
+      statusEl.textContent = "OAuth Error: " + err;
+    } else if (code) {
+      const cmd = `uv run python scripts/run_oauth.py --code "${window.location.href}"`;
+      statusEl.textContent = "Authorization code received locally in your browser. Run this command in E:\\IG_Autopilot:";
+      codeBox.textContent = cmd;
+      copyBtn.hidden = false;
+      copyBtn.onclick = () => navigator.clipboard.writeText(cmd);
+    } else {
+      statusEl.textContent = "No code parameter found in URL.";
+    }
+  </script>
+</body>
+</html>
