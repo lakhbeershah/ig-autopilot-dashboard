@@ -4,7 +4,7 @@
   let currentStats = null;
 
   async function fetchStats() {
-    const endpoint = isLocalHost ? "/api/status" : "./data/stats.json";
+    const endpoint = isLocalHost ? "/api/status" : `./data/stats.json?t=${Date.now()}`;
     const resp = await fetch(endpoint, { cache: "no-store" });
     if (!resp.ok) throw new Error(`Failed loading stats (${resp.status})`);
     return resp.json();
