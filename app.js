@@ -1,13 +1,49 @@
 (() => {
   const isLocalHost = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  const LIVE_POLL_MS = 20000;
   let chartInstance = null;
   let currentStats = null;
+  let activeLiveBase = isLocalHost ? "" : null;
+  let refreshInFlight = false;
 
-  async function fetchStats() {
-    const endpoint = isLocalHost ? "/api/status" : `./data/stats.json?t=${Date.now()}`;
-    const resp = await fetch(endpoint, { cache: "no-store" });
+  async function resolveLiveBase() {
+    if (isLocalHost) return "";
+    const params = new URLSearchParams(window.location.search);
+    const paramUrl = params.get("live");
+    if (paramUrl) {
+      const cleaned = paramUrl.replace(/\/+$/, "");
+      localStorage.setItem("ig_live_api_url", cleaned);
+      return cleaned;
+    }
+    try {
+      const epResp = await fetch(`./data/live_endpoint.json?t=${Date.now()}`, { cache: "no-store" });
+      if (epResp.ok) {
+        const ep = await epResp.json();
+        if (ep.live_api_url) {
+          return String(ep.live_api_url).replace(/\/+$/, "");
+        }
+      }
+    } catch (_) {
+      // Fallback gracefully to localStorage or static snapshot
+    }
+    return localStorage.getItem("ig_live_api_url") || null;
+  }
+
+  async function fetchStats(force = false) {
+    if (activeLiveBase !== null) {
+      const suffix = force ? "/api/live?force=true" : "/api/live";
+      try {
+        const resp = await fetch(`${activeLiveBase}${suffix}`, { cache: "no-store" });
+        if (resp.ok) {
+          return { data: await resp.json(), isLive: true };
+        }
+      } catch (_) {
+        // Tunnel might be offline; fall back to static stats.json
+      }
+    }
+    const resp = await fetch(`./data/stats.json?t=${Date.now()}`, { cache: "no-store" });
     if (!resp.ok) throw new Error(`Failed loading stats (${resp.status})`);
-    return resp.json();
+    return { data: await resp.json(), isLive: false };
   }
 
   function formatIst(iso) {
@@ -19,6 +55,7 @@
       month: "short",
       hour: "2-digit",
       minute: "2-digit",
+      second: "2-digit",
       hour12: true,
       timeZone: "Asia/Kolkata",
     });
@@ -32,13 +69,19 @@
   }
 
   function renderKPIs(stats) {
-    const s = stats.summary;
+    const s = stats.summary || {};
+    const totalReach = (stats.timetable || []).reduce((acc, r) => acc + (r.reach_count || 0), 0)
+      || (stats.accounts || []).reduce((acc, a) => acc + (a.reach_28d || 0), 0);
+    const totalComments = (stats.timetable || []).reduce((acc, r) => acc + (r.comments_count || 0), 0);
     const cards = [
-      { label: "Total Followers", val: (s.total_followers || 0).toLocaleString() },
+      { label: "Followers", val: (s.total_followers || 0).toLocaleString() },
       { label: "Total Reel Views", val: (s.total_views || 0).toLocaleString() },
-      { label: "Posted Reels", val: (s.total_published || 0).toLocaleString() },
-      { label: "Queued Upcoming", val: (s.total_prepared || 0).toLocaleString() },
-      { label: "Likes / Shares / Saves", val: `${s.total_likes || 0} / ${s.total_shares || 0} / ${s.total_saves || 0}` },
+      { label: "Total Reach", val: totalReach.toLocaleString() },
+      { label: "Likes", val: (s.total_likes || 0).toLocaleString() },
+      { label: "Comments", val: totalComments.toLocaleString() },
+      { label: "Shares", val: (s.total_shares || 0).toLocaleString() },
+      { label: "Saves", val: (s.total_saves || 0).toLocaleString() },
+      { label: "Posted / Queued", val: `${s.total_published || 0} / ${s.total_prepared || 0}` },
       { label: "Duplicates Blocked", val: (s.duplicates_skipped || 0).toLocaleString() },
     ];
     document.getElementById("kpi-grid").innerHTML = cards
@@ -185,6 +228,7 @@
       },
       options: {
         responsive: true,
+        animation: false,
         scales: {
           y: { beginAtZero: true, grid: { color: "#1f2937" }, ticks: { color: "#9ca3af" } },
           x: { grid: { display: false }, ticks: { color: "#9ca3af" } },
@@ -200,28 +244,54 @@
     const resp = await fetch(path, { method: "POST" });
     const data = await resp.json();
     logEl.textContent = JSON.stringify(data, null, 2);
-    await refreshAll();
+    await refreshAll(true);
   }
 
-  async function refreshAll() {
-    currentStats = await fetchStats();
-    document.getElementById("meta-stamp").textContent =
-      `Last updated: ${formatIst(currentStats.generated_at_ist)} IST`;
-    renderKPIs(currentStats);
-    populateAccountFilter(currentStats.accounts);
-    renderTimetable(currentStats);
-    renderStories(currentStats);
-    renderAccounts(currentStats.accounts, document.getElementById("phase-filter").value);
-    renderChart(currentStats.accounts);
+  async function refreshAll(force = false) {
+    if (refreshInFlight) return;
+    refreshInFlight = true;
+    const btn = document.getElementById("btn-live-refresh");
+    if (force && btn) btn.textContent = "Syncing...";
+    try {
+      if (activeLiveBase === null && !isLocalHost) {
+        activeLiveBase = await resolveLiveBase();
+      }
+      const { data, isLive } = await fetchStats(force);
+      currentStats = data;
+      const badge = document.getElementById("mode-badge");
+      if (isLive) {
+        badge.classList.add("live");
+        badge.textContent = "LIVE (20s Auto-Sync)";
+      } else {
+        badge.classList.remove("live");
+        badge.textContent = "Snapshot Mode (Laptop Offline)";
+      }
+      document.getElementById("meta-stamp").textContent =
+        `Synced: ${formatIst(data.generated_at_ist)} IST`;
+      renderKPIs(data);
+      populateAccountFilter(data.accounts);
+      renderTimetable(data);
+      renderStories(data);
+      renderAccounts(data.accounts, document.getElementById("phase-filter").value);
+      renderChart(data.accounts);
+    } finally {
+      refreshInFlight = false;
+      if (btn) btn.textContent = "⚡ Refresh Live Now";
+    }
   }
 
   if (isLocalHost) {
     document.getElementById("local-actions").classList.remove("hidden");
-    document.getElementById("mode-badge").textContent = "Local Control Mode";
     document.getElementById("btn-prep").addEventListener("click", () => runLocalAction("/api/prep"));
     document.getElementById("btn-dry-pub").addEventListener("click", () => runLocalAction("/api/publish?dry_run=true"));
     document.getElementById("btn-insights").addEventListener("click", () => runLocalAction("/api/insights"));
   }
+
+  document.getElementById("btn-live-refresh").addEventListener("click", () => {
+    refreshAll(true).catch((err) => {
+      document.getElementById("meta-stamp").textContent = `Error: ${err.message}`;
+    });
+  });
 
   document.getElementById("phase-filter").addEventListener("change", (e) => {
     if (currentStats) renderAccounts(currentStats.accounts, e.target.value);
@@ -233,7 +303,13 @@
     if (currentStats) renderTimetable(currentStats);
   });
 
-  refreshAll().catch((err) => {
+  refreshAll(false).catch((err) => {
     document.getElementById("meta-stamp").textContent = `Error: ${err.message}`;
   });
+
+  setInterval(() => {
+    if (!document.hidden) {
+      refreshAll(false).catch(() => {});
+    }
+  }, LIVE_POLL_MS);
 })();
