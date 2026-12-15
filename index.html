@@ -17,6 +17,7 @@
     <div class="top-right">
       <span class="badge" id="mode-badge">Connecting...</span>
       <button class="btn primary sm" id="btn-live-refresh">⚡ Refresh Live Now</button>
+      <button class="btn sm" id="btn-toggle-admin">⚙️ Manage / Cloud</button>
       <div id="local-actions" class="actions hidden">
         <a class="btn primary sm" href="/oauth/start">Meta OAuth</a>
         <button class="btn sm" id="btn-prep">Run Prep</button>
@@ -27,6 +28,29 @@
   </header>
 
   <main class="container">
+    <section class="card admin-card hidden" id="admin-drawer">
+      <div class="card-head">
+        <div>
+          <h2>☁️ Cloud Control Center &amp; Admin Access</h2>
+          <p class="muted" id="cloud-status-line">Checking backend capabilities...</p>
+        </div>
+        <div class="filters" id="pin-controls">
+          <input type="password" id="admin-pin-input" placeholder="Admin PIN" autocomplete="current-password" />
+          <button class="btn primary sm" id="btn-admin-unlock">Unlock</button>
+          <button class="btn sm hidden" id="btn-admin-lock">Lock</button>
+        </div>
+      </div>
+      <div id="cloud-actions-bar" class="actions hidden">
+        <select id="cloud-account-select">
+          <option value="">All Enabled Pages</option>
+        </select>
+        <button class="btn primary sm" id="btn-cloud-prep">☁️ Prep Next Reel</button>
+        <button class="btn accent sm" id="btn-cloud-publish">☁️ Publish Due Now</button>
+        <button class="btn sm" id="btn-cloud-dry">☁️ Dry-Run Check</button>
+        <button class="btn sm" id="btn-cloud-insights">📊 Pull Live Meta Insights</button>
+      </div>
+    </section>
+
     <section class="kpis" id="kpi-grid"></section>
 
     <section class="card">
@@ -80,6 +104,41 @@
       <div id="story-grid" class="story-grid"></div>
     </section>
 
+    <section class="card hidden" id="account-editor-card">
+      <div class="card-head">
+        <div>
+          <h2 id="editor-title">✏️ Edit Page Settings</h2>
+          <p class="muted">Changes save directly to Supabase / DB &amp; apply to upcoming scheduled runs</p>
+        </div>
+        <button class="btn sm" id="btn-editor-close">Close</button>
+      </div>
+      <form id="account-editor-form" class="editor-grid">
+        <input type="hidden" id="edit-account-key" />
+        <label class="field">
+          <span>Automation Status</span>
+          <select id="edit-enabled">
+            <option value="true">Active (Auto Prep &amp; Publish)</option>
+            <option value="false">Paused</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>IST Schedule Slots (comma separated 24h HH:MM)</span>
+          <input type="text" id="edit-schedule" placeholder="07:00, 13:00, 19:30" required />
+        </label>
+        <label class="field field-wide">
+          <span>Hook Style Guidance</span>
+          <input type="text" id="edit-hook-style" placeholder="Bold Hindi question + Jai Shri Ram CTA" />
+        </label>
+        <label class="field field-wide">
+          <span>Page Bio Reference</span>
+          <textarea id="edit-bio" rows="2"></textarea>
+        </label>
+        <div class="actions">
+          <button type="submit" class="btn accent">Save Page Settings</button>
+        </div>
+      </form>
+    </section>
+
     <section class="card">
       <div class="card-head">
         <div>
@@ -106,6 +165,7 @@
               <th>Drive Left</th>
               <th>Dups Blocked</th>
               <th>IST Timetable</th>
+              <th>Manage</th>
             </tr>
           </thead>
           <tbody id="accounts-body"></tbody>

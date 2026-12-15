@@ -1,13 +1,46 @@
 (() => {
   const isLocalHost = ["127.0.0.1", "localhost"].includes(window.location.hostname);
+  const isStaticPagesHost = window.location.hostname.endsWith(".github.io");
   const LIVE_POLL_MS = 20000;
+  const PIN_STORAGE_KEY = "ig_autopilot_admin_pin";
+
   let chartInstance = null;
   let currentStats = null;
-  let activeLiveBase = isLocalHost ? "" : null;
+  let activeLiveBase = isLocalHost ? "" : (!isStaticPagesHost ? "" : null);
   let refreshInFlight = false;
+  let adminUnlocked = isLocalHost;
+
+  function esc(val) {
+    return String(val ?? "").replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    }[ch]));
+  }
+
+  function getSavedPin() {
+    return sessionStorage.getItem(PIN_STORAGE_KEY) || "";
+  }
+
+  function adminHeaders(extra = {}) {
+    const headers = { ...extra };
+    const pin = getSavedPin();
+    if (pin) headers["X-Admin-Passcode"] = pin;
+    return headers;
+  }
+
+  function logOutput(title, obj) {
+    const logEl = document.getElementById("action-log");
+    logEl.classList.remove("hidden");
+    logEl.textContent = typeof obj === "string"
+      ? `${title}\n${obj}`
+      : `${title}\n${JSON.stringify(obj, null, 2)}`;
+  }
 
   async function resolveLiveBase() {
-    if (isLocalHost) return "";
+    if (isLocalHost || !isStaticPagesHost) return "";
     const params = new URLSearchParams(window.location.search);
     const paramUrl = params.get("live");
     if (paramUrl) {
@@ -38,7 +71,7 @@
           return { data: await resp.json(), isLive: true };
         }
       } catch (_) {
-        // Tunnel might be offline; fall back to static stats.json
+        // Backend offline; fall back to static snapshot
       }
     }
     const resp = await fetch(`./data/stats.json?t=${Date.now()}`, { cache: "no-store" });
@@ -65,7 +98,49 @@
     if (status === "PUBLISHED") return '<span class="pill ok">Posted</span>';
     if (status === "PREPARED") return '<span class="pill warn">Queued</span>';
     if (status === "FAILED") return '<span class="pill bad">Failed</span>';
-    return `<span class="pill off">${status}</span>`;
+    return `<span class="pill off">${esc(status)}</span>`;
+  }
+
+  function updateCloudDrawerUI(stats) {
+    const cloud = (stats && stats.cloud) || {};
+    const statusEl = document.getElementById("cloud-status-line");
+    const dbText = cloud.cloud_db ? "Supabase Postgres 24/7 Connected" : "Local SQLite Mode";
+    const ghText = cloud.workflow_dispatch_ready
+      ? "GitHub Cloud Runner Ready"
+      : "No GH Actions token configured (local/insights only)";
+    statusEl.textContent = `${dbText} · ${ghText}`;
+
+    const pinInput = document.getElementById("admin-pin-input");
+    const unlockBtn = document.getElementById("btn-admin-unlock");
+    const lockBtn = document.getElementById("btn-admin-lock");
+    const actionsBar = document.getElementById("cloud-actions-bar");
+
+    const hasSessionPin = Boolean(getSavedPin());
+    if (isLocalHost && !cloud.pin_required) {
+      adminUnlocked = true;
+    } else if (hasSessionPin) {
+      adminUnlocked = true;
+    }
+
+    if (adminUnlocked) {
+      actionsBar.classList.remove("hidden");
+      if (!isLocalHost || cloud.pin_required) {
+        pinInput.classList.add("hidden");
+        unlockBtn.classList.add("hidden");
+        lockBtn.classList.remove("hidden");
+      }
+    } else {
+      actionsBar.classList.add("hidden");
+      pinInput.classList.remove("hidden");
+      unlockBtn.classList.remove("hidden");
+      lockBtn.classList.add("hidden");
+    }
+
+    const dis = !cloud.workflow_dispatch_ready;
+    ["btn-cloud-prep", "btn-cloud-publish", "btn-cloud-dry"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = dis;
+    });
   }
 
   function renderKPIs(stats) {
@@ -85,17 +160,24 @@
       { label: "Duplicates Blocked", val: (s.duplicates_skipped || 0).toLocaleString() },
     ];
     document.getElementById("kpi-grid").innerHTML = cards
-      .map((c) => `<div class="kpi"><div class="label">${c.label}</div><div class="val">${c.val}</div></div>`)
+      .map((c) => `<div class="kpi"><div class="label">${esc(c.label)}</div><div class="val">${esc(c.val)}</div></div>`)
       .join("");
   }
 
-  function populateAccountFilter(accounts) {
-    const sel = document.getElementById("tt-account-filter");
-    const prev = sel.value;
-    sel.innerHTML = '<option value="all">All Pages</option>' + accounts
-      .map((a) => `<option value="${a.key}">#${a.page_no} ${a.display_name}</option>`)
+  function populateAccountSelects(accounts) {
+    const filterSel = document.getElementById("tt-account-filter");
+    const prevFilter = filterSel.value;
+    filterSel.innerHTML = '<option value="all">All Pages</option>' + accounts
+      .map((a) => `<option value="${esc(a.key)}">#${a.page_no} ${esc(a.display_name)}</option>`)
       .join("");
-    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    if ([...filterSel.options].some((o) => o.value === prevFilter)) filterSel.value = prevFilter;
+
+    const cloudSel = document.getElementById("cloud-account-select");
+    const prevCloud = cloudSel.value;
+    cloudSel.innerHTML = '<option value="">All Enabled Pages</option>' + accounts
+      .map((a) => `<option value="${esc(a.key)}">#${a.page_no} ${esc(a.display_name)}</option>`)
+      .join("");
+    if ([...cloudSel.options].some((o) => o.value === prevCloud)) cloudSel.value = prevCloud;
   }
 
   function renderTimetable(stats) {
@@ -116,14 +198,14 @@
     body.innerHTML = rows
       .map((r) => {
         const linkCell = r.ig_permalink
-          ? `<a class="btn primary sm" href="${r.ig_permalink}" target="_blank" rel="noopener">Watch Reel ↗</a>`
+          ? `<a class="btn primary sm" href="${esc(r.ig_permalink)}" target="_blank" rel="noopener">Watch Reel ↗</a>`
           : '<span class="muted">Pending</span>';
         return `<tr>
-          <td data-label="Page">#${r.page_no} <strong>${r.display_name}</strong><br><span class="muted">${r.handle}</span></td>
-          <td data-label="IST Time">${formatIst(r.scheduled_for_ist)}</td>
+          <td data-label="Page">#${r.page_no} <strong>${esc(r.display_name)}</strong><br><span class="muted">${esc(r.handle)}</span></td>
+          <td data-label="IST Time">${esc(formatIst(r.scheduled_for_ist))}</td>
           <td data-label="Seq">#${r.seq_no || "-"}</td>
           <td data-label="Status">${statusBadge(r.status)}</td>
-          <td data-label="Hook" class="hook-cell"><strong>${r.hook_text || "-"}</strong><br><span class="muted">${r.source_file_name || r.drive_file_id || ""}</span></td>
+          <td data-label="Hook" class="hook-cell"><strong>${esc(r.hook_text || "-")}</strong><br><span class="muted">${esc(r.source_file_name || r.drive_file_id || "")}</span></td>
           <td data-label="Reel Link">${linkCell}</td>
           <td data-label="Views"><strong>${(r.views_count || 0).toLocaleString()}</strong></td>
           <td data-label="Reach">${(r.reach_count || 0).toLocaleString()}</td>
@@ -146,15 +228,15 @@
     grid.innerHTML = items
       .map((s, idx) => {
         const linkBtn = s.reel_url
-          ? `<a class="btn sm primary" href="${s.reel_url}" target="_blank" rel="noopener">Open Latest Reel ↗</a>`
+          ? `<a class="btn sm primary" href="${esc(s.reel_url)}" target="_blank" rel="noopener">Open Latest Reel ↗</a>`
           : "";
         return `<div class="story-card">
           <div class="story-head">
-            <strong>${s.display_name} · ${s.story_time_ist} IST</strong>
-            <span class="pill ok">${s.action_type}</span>
+            <strong>${esc(s.display_name)} · ${esc(s.story_time_ist)} IST</strong>
+            <span class="pill ok">${esc(s.action_type)}</span>
           </div>
-          <span class="muted">After ${s.reel_slot_ist} IST Reel: share Reel to Story &amp; paste sticker/poll:</span>
-          <div class="story-text">${s.suggested_sticker_text}</div>
+          <span class="muted">After ${esc(s.reel_slot_ist)} IST Reel: share Reel to Story &amp; paste sticker/poll:</span>
+          <div class="story-text">${esc(s.suggested_sticker_text)}</div>
           <div class="actions">
             <button class="btn sm copy-story" data-idx="${idx}">Copy Sticker Text</button>
             ${linkBtn}
@@ -175,6 +257,18 @@
     });
   }
 
+  function openAccountEditor(acct) {
+    const card = document.getElementById("account-editor-card");
+    document.getElementById("editor-title").textContent = `✏️ Edit #${acct.page_no} ${acct.display_name} (${acct.key})`;
+    document.getElementById("edit-account-key").value = acct.key;
+    document.getElementById("edit-enabled").value = String(Boolean(acct.enabled));
+    document.getElementById("edit-schedule").value = (acct.schedule_ist || []).join(", ");
+    document.getElementById("edit-hook-style").value = acct.hook_style || "";
+    document.getElementById("edit-bio").value = acct.bio || "";
+    card.classList.remove("hidden");
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   function renderAccounts(accounts, phaseFilter) {
     const filtered =
       phaseFilter === "all" ? accounts : accounts.filter((a) => String(a.phase) === phaseFilter);
@@ -187,7 +281,7 @@
         const pct = Math.min(100, Math.round((a.followers_count / 50000) * 100));
         return `<tr>
           <td data-label="Page #">#${a.page_no}</td>
-          <td data-label="Page"><strong>${a.display_name}</strong><br><span class="muted">${a.handle} · ${a.category}</span></td>
+          <td data-label="Page"><strong>${esc(a.display_name)}</strong><br><span class="muted">${esc(a.handle)} · ${esc(a.category)}</span></td>
           <td data-label="Status">${statusPill}</td>
           <td data-label="Followers">${a.followers_count.toLocaleString()} / 50K<div class="progress"><span style="width:${pct}%"></span></div></td>
           <td data-label="Total Views">${(a.total_views || 0).toLocaleString()}</td>
@@ -195,10 +289,21 @@
           <td data-label="Queued">${a.prepared_count}</td>
           <td data-label="Drive Left">${a.discovered_videos_left}</td>
           <td data-label="Dups Blocked">${a.duplicates_skipped || 0}</td>
-          <td data-label="IST Slots">${(a.schedule_ist || []).join(", ")}</td>
+          <td data-label="IST Slots">${esc((a.schedule_ist || []).join(", "))}</td>
+          <td data-label="Manage"><button class="btn sm edit-acct-btn" data-key="${esc(a.key)}">Edit</button></td>
         </tr>`;
       })
       .join("");
+
+    body.querySelectorAll(".edit-acct-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const acct = accounts.find((x) => x.key === btn.dataset.key);
+        if (acct) {
+          document.getElementById("admin-drawer").classList.remove("hidden");
+          openAccountEditor(acct);
+        }
+      });
+    });
   }
 
   function renderChart(accounts) {
@@ -237,14 +342,49 @@
     });
   }
 
+  async function apiCall(path, options = {}) {
+    const base = activeLiveBase || "";
+    const resp = await fetch(`${base}${path}`, {
+      ...options,
+      headers: adminHeaders(options.headers || {}),
+    });
+    const text = await resp.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch (_) {
+      data = { raw: text };
+    }
+    if (!resp.ok) {
+      throw new Error(data.detail || `Request failed (${resp.status})`);
+    }
+    return data;
+  }
+
   async function runLocalAction(path) {
-    const logEl = document.getElementById("action-log");
-    logEl.classList.remove("hidden");
-    logEl.textContent = `Running POST ${path} ...`;
-    const resp = await fetch(path, { method: "POST" });
-    const data = await resp.json();
-    logEl.textContent = JSON.stringify(data, null, 2);
-    await refreshAll(true);
+    try {
+      logOutput(`Running POST ${path}...`, "");
+      const data = await apiCall(path, { method: "POST" });
+      logOutput(`Result (${path}):`, data);
+      await refreshAll(true);
+    } catch (err) {
+      logOutput(`Error (${path}):`, err.message);
+    }
+  }
+
+  async function runCloudTrigger(action) {
+    const accountKey = document.getElementById("cloud-account-select").value;
+    try {
+      logOutput(`Dispatching cloud action '${action}'...`, "");
+      const data = await apiCall("/api/cloud/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, account_key: accountKey, limit: 1 }),
+      });
+      logOutput("Cloud Workflow Dispatched (runs in ~30-90s on GitHub Actions):", data);
+    } catch (err) {
+      logOutput("Cloud Trigger Error:", err.message);
+    }
   }
 
   async function refreshAll(force = false) {
@@ -253,13 +393,16 @@
     const btn = document.getElementById("btn-live-refresh");
     if (force && btn) btn.textContent = "Syncing...";
     try {
-      if (activeLiveBase === null && !isLocalHost) {
+      if (activeLiveBase === null && isStaticPagesHost) {
         activeLiveBase = await resolveLiveBase();
       }
       const { data, isLive } = await fetchStats(force);
       currentStats = data;
       const badge = document.getElementById("mode-badge");
-      if (isLive) {
+      if (isLive && data.cloud && data.cloud.cloud_db) {
+        badge.classList.add("live");
+        badge.textContent = "CLOUD 24/7 Live (20s)";
+      } else if (isLive) {
         badge.classList.add("live");
         badge.textContent = "LIVE (20s Meta Direct)";
       } else {
@@ -271,13 +414,14 @@
           badge.textContent = "LIVE Auto-Sync (20s)";
         } else {
           badge.classList.remove("live");
-          badge.textContent = "Snapshot Mode (Laptop Offline)";
+          badge.textContent = "Snapshot Mode (Backend Offline)";
         }
       }
       document.getElementById("meta-stamp").textContent =
         `Synced: ${formatIst(data.generated_at_ist)} IST`;
+      updateCloudDrawerUI(data);
       renderKPIs(data);
-      populateAccountFilter(data.accounts);
+      populateAccountSelects(data.accounts);
       renderTimetable(data);
       renderStories(data);
       renderAccounts(data.accounts, document.getElementById("phase-filter").value);
@@ -290,10 +434,77 @@
 
   if (isLocalHost) {
     document.getElementById("local-actions").classList.remove("hidden");
+    document.getElementById("admin-drawer").classList.remove("hidden");
     document.getElementById("btn-prep").addEventListener("click", () => runLocalAction("/api/prep"));
     document.getElementById("btn-dry-pub").addEventListener("click", () => runLocalAction("/api/publish?dry_run=true"));
     document.getElementById("btn-insights").addEventListener("click", () => runLocalAction("/api/insights"));
   }
+
+  document.getElementById("btn-toggle-admin").addEventListener("click", () => {
+    document.getElementById("admin-drawer").classList.toggle("hidden");
+  });
+
+  document.getElementById("btn-admin-unlock").addEventListener("click", async () => {
+    const val = document.getElementById("admin-pin-input").value.trim();
+    if (!val) return;
+    sessionStorage.setItem(PIN_STORAGE_KEY, val);
+    try {
+      const check = await apiCall("/api/admin/verify");
+      adminUnlocked = Boolean(check.authorized);
+      if (currentStats) updateCloudDrawerUI(currentStats);
+      logOutput("Admin Unlocked:", check);
+    } catch (err) {
+      sessionStorage.removeItem(PIN_STORAGE_KEY);
+      adminUnlocked = false;
+      logOutput("Admin Unlock Failed:", err.message);
+    }
+  });
+
+  document.getElementById("btn-admin-lock").addEventListener("click", () => {
+    sessionStorage.removeItem(PIN_STORAGE_KEY);
+    adminUnlocked = false;
+    if (currentStats) updateCloudDrawerUI(currentStats);
+  });
+
+  document.getElementById("btn-cloud-prep").addEventListener("click", () => runCloudTrigger("prep"));
+  document.getElementById("btn-cloud-publish").addEventListener("click", () => runCloudTrigger("publish"));
+  document.getElementById("btn-cloud-dry").addEventListener("click", () => runCloudTrigger("dry_publish"));
+  document.getElementById("btn-cloud-insights").addEventListener("click", () => runLocalAction("/api/insights"));
+
+  document.getElementById("btn-editor-close").addEventListener("click", () => {
+    document.getElementById("account-editor-card").classList.add("hidden");
+  });
+
+  document.getElementById("account-editor-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const key = document.getElementById("edit-account-key").value;
+    const enabled = document.getElementById("edit-enabled").value === "true";
+    const schedule = document.getElementById("edit-schedule").value
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hookStyle = document.getElementById("edit-hook-style").value.trim();
+    const bio = document.getElementById("edit-bio").value.trim();
+
+    try {
+      const res = await apiCall(`/api/accounts/${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled,
+          schedule_ist: schedule,
+          hook_style: hookStyle,
+          bio,
+        }),
+      });
+      document.getElementById("account-editor-card").classList.add("hidden");
+      logOutput(`Saved settings for ${key}:`, res.ok ? { account_key: key, enabled, schedule } : res);
+      await refreshAll(false);
+    } catch (err) {
+      document.getElementById("admin-drawer").classList.remove("hidden");
+      logOutput(`Failed updating ${key} (unlock Admin PIN first if remote):`, err.message);
+    }
+  });
 
   document.getElementById("btn-live-refresh").addEventListener("click", () => {
     refreshAll(true).catch((err) => {
