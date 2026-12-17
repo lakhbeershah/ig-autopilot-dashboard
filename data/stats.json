@@ -13,7 +13,7 @@
     "total_followers": 2,
     "total_published": 1,
     "total_prepared": 2,
-    "total_views": 8,
+    "total_views": 9,
     "total_likes": 3,
     "total_shares": 1,
     "total_saves": 1,
@@ -44,7 +44,7 @@
       "published_count": 1,
       "prepared_count": 2,
       "failed_count": 0,
-      "total_views": 8,
+      "total_views": 9,
       "total_likes": 3,
       "total_shares": 1,
       "total_saves": 1,
@@ -493,13 +493,13 @@
       "drive_file_id": "1ChjX6l5OcrK1waYwdVnDXY1Fql1nZBd9",
       "ig_media_id": "18014845148775664",
       "ig_permalink": "https://www.instagram.com/reel/Dg-WCUOyrP3/",
-      "views_count": 8,
-      "reach_count": 1,
+      "views_count": 9,
+      "reach_count": 3,
       "likes_count": 3,
       "comments_count": 0,
       "shares_count": 1,
       "saved_count": 1,
-      "avg_watch_sec": 272.2,
+      "avg_watch_sec": 185.2,
       "error_message": ""
     }
   ],
@@ -536,6 +536,13 @@
     {
       "account_key": "sanatan",
       "snapshot_date": "2026-12-15",
+      "followers_count": 2,
+      "reach_28d": 0,
+      "media_count": 1
+    },
+    {
+      "account_key": "sanatan",
+      "snapshot_date": "2026-12-18",
       "followers_count": 2,
       "reach_28d": 0,
       "media_count": 1
