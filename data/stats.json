@@ -1,5 +1,5 @@
 {
-  "generated_at_ist": "2026-12-18T01:30:02+05:30",
+  "generated_at_ist": "2026-12-18T23:39:57+05:30",
   "target_followers_per_page": 50000,
   "cloud": {
     "cloud_db": false,
@@ -437,7 +437,7 @@
       "display_name": "Sanatan Spark",
       "handle": "@sanatanspark.in",
       "seq_no": 4,
-      "scheduled_for_ist": "2026-12-18T19:30:00+05:30",
+      "scheduled_for_ist": "2026-12-19T19:30:00+05:30",
       "published_at": "",
       "status": "PREPARED",
       "hook_text": "SANATAN DHARM HI SATYA HAI",
@@ -461,7 +461,7 @@
       "display_name": "Sanatan Spark",
       "handle": "@sanatanspark.in",
       "seq_no": 0,
-      "scheduled_for_ist": "2026-12-18T13:00:00+05:30",
+      "scheduled_for_ist": "2026-12-19T13:00:00+05:30",
       "published_at": "",
       "status": "PREPARED",
       "hook_text": "HAR HAR MAHADEV",
@@ -485,7 +485,7 @@
       "display_name": "Sanatan Spark",
       "handle": "@sanatanspark.in",
       "seq_no": 0,
-      "scheduled_for_ist": "2026-12-18T07:00:00+05:30",
+      "scheduled_for_ist": "2026-12-19T07:00:00+05:30",
       "published_at": "",
       "status": "PREPARED",
       "hook_text": "HAR HAR MAHADEV",
