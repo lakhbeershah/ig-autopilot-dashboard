@@ -1,5 +1,5 @@
 {
-  "generated_at_ist": "2026-12-19T23:30:02+05:30",
+  "generated_at_ist": "2026-12-20T00:28:46+05:30",
   "target_followers_per_page": 50000,
   "cloud": {
     "cloud_db": false,
@@ -23,8 +23,8 @@
     {
       "page_no": 1,
       "key": "sanatan",
-      "display_name": "Sanatan Spark",
-      "handle": "@sanatanspark.in",
+      "display_name": "Saccha Sanatani",
+      "handle": "@sacchasanatani.in",
       "category": "Sanatan / Devotional",
       "phase": 1,
       "enabled": true,
@@ -434,8 +434,8 @@
       "id": 4,
       "page_no": 1,
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
-      "handle": "@sanatanspark.in",
+      "display_name": "Saccha Sanatani",
+      "handle": "@sacchasanatani.in",
       "seq_no": 4,
       "scheduled_for_ist": "2026-12-20T19:30:00+05:30",
       "published_at": "",
@@ -452,14 +452,14 @@
       "shares_count": 0,
       "saved_count": 0,
       "avg_watch_sec": 0.0,
-      "error_message": "Meta API failed during rupload binary transfer: [400] {\"debug_info\":{\"retriable\":false,\"type\":\"ProcessingFailedError\",\"message\":\"Request processing failed\"}}"
+      "error_message": ""
     },
     {
       "id": 3,
       "page_no": 1,
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
-      "handle": "@sanatanspark.in",
+      "display_name": "Saccha Sanatani",
+      "handle": "@sacchasanatani.in",
       "seq_no": 0,
       "scheduled_for_ist": "2026-12-20T13:00:00+05:30",
       "published_at": "",
@@ -482,8 +482,8 @@
       "id": 2,
       "page_no": 1,
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
-      "handle": "@sanatanspark.in",
+      "display_name": "Saccha Sanatani",
+      "handle": "@sacchasanatani.in",
       "seq_no": 0,
       "scheduled_for_ist": "2026-12-20T07:00:00+05:30",
       "published_at": "",
@@ -506,8 +506,8 @@
       "id": 1,
       "page_no": 1,
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
-      "handle": "@sanatanspark.in",
+      "display_name": "Saccha Sanatani",
+      "handle": "@sacchasanatani.in",
       "seq_no": 0,
       "scheduled_for_ist": "2026-12-16T07:00:00+05:30",
       "published_at": "2026-12-15T20:55:20+05:30",
@@ -530,7 +530,7 @@
   "story_plan": [
     {
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
+      "display_name": "Saccha Sanatani",
       "story_time_ist": "07:15",
       "reel_slot_ist": "07:00",
       "action_type": "Tap to Watch + Follow CTA",
@@ -539,7 +539,7 @@
     },
     {
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
+      "display_name": "Saccha Sanatani",
       "story_time_ist": "13:15",
       "reel_slot_ist": "13:00",
       "action_type": "Interactive Poll Sticker",
@@ -548,7 +548,7 @@
     },
     {
       "account_key": "sanatan",
-      "display_name": "Sanatan Spark",
+      "display_name": "Saccha Sanatani",
       "story_time_ist": "19:45",
       "reel_slot_ist": "19:30",
       "action_type": "Emoji Slider + Share",
@@ -574,6 +574,13 @@
     {
       "account_key": "sanatan",
       "snapshot_date": "2026-12-19",
+      "followers_count": 2,
+      "reach_28d": 0,
+      "media_count": 1
+    },
+    {
+      "account_key": "sanatan",
+      "snapshot_date": "2026-12-20",
       "followers_count": 2,
       "reach_28d": 0,
       "media_count": 1
