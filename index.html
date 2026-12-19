@@ -16,6 +16,7 @@
     </div>
     <div class="top-right">
       <span class="badge" id="mode-badge">Connecting...</span>
+      <button class="btn post-now sm" id="btn-post-now" title="Post next queued Reel now and pull remaining schedule forward">🚀 Post Now</button>
       <button class="btn primary sm" id="btn-live-refresh">⚡ Refresh Live Now</button>
       <button class="btn sm" id="btn-toggle-admin">⚙️ Manage / Cloud</button>
       <div id="local-actions" class="actions hidden">
@@ -28,6 +29,7 @@
   </header>
 
   <main class="container">
+    <div id="top-toast" class="top-toast hidden" role="status" aria-live="polite"></div>
     <section class="card admin-card hidden" id="admin-drawer">
       <div class="card-head">
         <div>

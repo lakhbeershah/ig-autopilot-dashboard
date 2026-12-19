@@ -39,6 +39,14 @@
       : `${title}\n${JSON.stringify(obj, null, 2)}`;
   }
 
+  function showTopBanner(msg, tone = "info") {
+    const el = document.getElementById("top-toast");
+    if (!el) return;
+    el.classList.remove("hidden", "ok", "bad");
+    if (tone === "ok" || tone === "bad") el.classList.add(tone);
+    el.textContent = msg;
+  }
+
   async function resolveLiveBase() {
     if (isLocalHost || !isStaticPagesHost) return "";
     const params = new URLSearchParams(window.location.search);
@@ -387,6 +395,126 @@
     }
   }
 
+  async function ensureAdminUnlockedForAction() {
+    if (adminUnlocked || (!isLocalHost && getSavedPin())) return true;
+    const cloud = (currentStats && currentStats.cloud) || {};
+    if (isLocalHost && !cloud.pin_required) return true;
+    const entered = window.prompt("Enter Admin PIN to Post Next Reel Now:");
+    if (!entered || !entered.trim()) return false;
+    sessionStorage.setItem(PIN_STORAGE_KEY, entered.trim());
+    try {
+      const check = await apiCall("/api/admin/verify");
+      adminUnlocked = Boolean(check.authorized);
+      if (currentStats) updateCloudDrawerUI(currentStats);
+      return adminUnlocked;
+    } catch (err) {
+      sessionStorage.removeItem(PIN_STORAGE_KEY);
+      adminUnlocked = false;
+      showTopBanner(`Invalid Admin PIN: ${err.message}`, "bad");
+      return false;
+    }
+  }
+
+  function applyStatsToPage(data, isLive) {
+    currentStats = data;
+    const badge = document.getElementById("mode-badge");
+    if (isLive && data.cloud && data.cloud.cloud_db) {
+      badge.classList.add("live");
+      badge.textContent = "CLOUD 24/7 Live (20s)";
+    } else if (isLive) {
+      badge.classList.add("live");
+      badge.textContent = "LIVE (20s Meta Direct)";
+    } else {
+      const ageMin = data.generated_at_ist
+        ? (Date.now() - new Date(data.generated_at_ist).getTime()) / 60000
+        : 999;
+      if (ageMin <= 5) {
+        badge.classList.add("live");
+        badge.textContent = "LIVE Auto-Sync (20s)";
+      } else {
+        badge.classList.remove("live");
+        badge.textContent = "Snapshot Mode (Backend Offline)";
+      }
+    }
+    document.getElementById("meta-stamp").textContent =
+      `Synced: ${formatIst(data.generated_at_ist)} IST`;
+    updateCloudDrawerUI(data);
+    renderKPIs(data);
+    populateAccountSelects(data.accounts);
+    renderTimetable(data);
+    renderStories(data);
+    renderAccounts(data.accounts, document.getElementById("phase-filter").value);
+    renderChart(data.accounts);
+  }
+
+  async function handlePostNow() {
+    const btn = document.getElementById("btn-post-now");
+    const ok = await ensureAdminUnlockedForAction();
+    if (!ok) return;
+
+    const accountSelect = document.getElementById("cloud-account-select");
+    const chosenAcct = accountSelect ? accountSelect.value : "";
+    const enabledAccts = (currentStats && currentStats.accounts || []).filter((a) => a.enabled);
+    const targetAcct = chosenAcct || (enabledAccts[0] ? enabledAccts[0].key : "sanatan");
+
+    const queued = ((currentStats && currentStats.timetable) || [])
+      .filter((r) => r.status === "PREPARED" && (!targetAcct || r.account_key === targetAcct))
+      .sort((a, b) => String(a.scheduled_for_ist).localeCompare(String(b.scheduled_for_ist)) || (a.id - b.id));
+
+    let promptMsg = `Post next queued Reel for '${targetAcct}' right now?`;
+    if (queued.length >= 2) {
+      promptMsg =
+        `Post this Reel RIGHT NOW & pull the remaining schedule forward?\n\n` +
+        `• Publishing Now: #${queued[0].seq_no || queued[0].id} (${queued[0].hook_text || "Reel"}) from ${formatIst(queued[0].scheduled_for_ist)}\n` +
+        `• Next slot pulled forward: #${queued[1].seq_no || queued[1].id} (${formatIst(queued[1].scheduled_for_ist)} → ${formatIst(queued[0].scheduled_for_ist)})`;
+    } else if (queued.length === 1) {
+      promptMsg =
+        `Post Reel #${queued[0].seq_no || queued[0].id} (${queued[0].hook_text || "Reel"}) scheduled for ${formatIst(queued[0].scheduled_for_ist)} RIGHT NOW?`;
+    } else {
+      promptMsg = `No Reels currently in queue for '${targetAcct}'. Prep 1 new Reel from Drive and Post Now?`;
+    }
+    if (!window.confirm(promptMsg)) return;
+
+    const prevText = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ Posting...";
+    }
+    try {
+      showTopBanner("Promoting next Reel & dispatching Cloud upload...", "info");
+      const data = await apiCall("/api/post-now", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_key: targetAcct }),
+      });
+      if (data.stats) applyStatsToPage(data.stats, true);
+
+      const shiftedText = (data.shifted || []).length
+        ? ` Shifted: ${formatIst(data.shifted[0].old_scheduled_for_ist)} → ${formatIst(data.shifted[0].new_scheduled_for_ist)}.`
+        : "";
+      if (data.mode === "cloud_dispatched") {
+        showTopBanner(
+          `✅ Post Now triggered! GitHub Cloud Runner is uploading to Instagram (~45–90s).${shiftedText}`,
+          "ok"
+        );
+        [20000, 45000, 75000, 105000].forEach((delay) => {
+          setTimeout(() => { refreshAll(true).catch(() => {}); }, delay);
+        });
+      } else {
+        showTopBanner(`✅ Posted locally!${shiftedText}`, "ok");
+      }
+      logOutput("Post Now Result:", data);
+    } catch (err) {
+      showTopBanner(`❌ Post Now failed: ${err.message}`, "bad");
+      logOutput("Post Now Error:", err.message);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = prevText || "🚀 Post Now";
+      }
+    }
+  }
+
   async function refreshAll(force = false) {
     if (refreshInFlight) return;
     refreshInFlight = true;
@@ -397,35 +525,7 @@
         activeLiveBase = await resolveLiveBase();
       }
       const { data, isLive } = await fetchStats(force);
-      currentStats = data;
-      const badge = document.getElementById("mode-badge");
-      if (isLive && data.cloud && data.cloud.cloud_db) {
-        badge.classList.add("live");
-        badge.textContent = "CLOUD 24/7 Live (20s)";
-      } else if (isLive) {
-        badge.classList.add("live");
-        badge.textContent = "LIVE (20s Meta Direct)";
-      } else {
-        const ageMin = data.generated_at_ist
-          ? (Date.now() - new Date(data.generated_at_ist).getTime()) / 60000
-          : 999;
-        if (ageMin <= 5) {
-          badge.classList.add("live");
-          badge.textContent = "LIVE Auto-Sync (20s)";
-        } else {
-          badge.classList.remove("live");
-          badge.textContent = "Snapshot Mode (Backend Offline)";
-        }
-      }
-      document.getElementById("meta-stamp").textContent =
-        `Synced: ${formatIst(data.generated_at_ist)} IST`;
-      updateCloudDrawerUI(data);
-      renderKPIs(data);
-      populateAccountSelects(data.accounts);
-      renderTimetable(data);
-      renderStories(data);
-      renderAccounts(data.accounts, document.getElementById("phase-filter").value);
-      renderChart(data.accounts);
+      applyStatsToPage(data, isLive);
     } finally {
       refreshInFlight = false;
       if (btn) btn.textContent = "⚡ Refresh Live Now";
@@ -511,6 +611,15 @@
       document.getElementById("meta-stamp").textContent = `Error: ${err.message}`;
     });
   });
+
+  const postNowBtn = document.getElementById("btn-post-now");
+  if (postNowBtn) {
+    postNowBtn.addEventListener("click", () => {
+      handlePostNow().catch((err) => {
+        showTopBanner(`❌ Post Now error: ${err.message}`, "bad");
+      });
+    });
+  }
 
   document.getElementById("phase-filter").addEventListener("change", (e) => {
     if (currentStats) renderAccounts(currentStats.accounts, e.target.value);
