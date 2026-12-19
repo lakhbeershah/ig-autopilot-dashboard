@@ -1,5 +1,5 @@
 {
-  "generated_at_ist": "2026-12-19T20:00:03+05:30",
+  "generated_at_ist": "2026-12-19T20:00:41+05:30",
   "target_followers_per_page": 50000,
   "cloud": {
     "cloud_db": false,
@@ -12,7 +12,7 @@
     "connected_accounts": 1,
     "total_followers": 2,
     "total_published": 1,
-    "total_prepared": 2,
+    "total_prepared": 3,
     "total_views": 9,
     "total_likes": 3,
     "total_shares": 1,
@@ -42,7 +42,7 @@
       "reach_28d": 0,
       "profile_views_28d": 0,
       "published_count": 1,
-      "prepared_count": 2,
+      "prepared_count": 3,
       "failed_count": 0,
       "total_views": 9,
       "total_likes": 3,
@@ -487,7 +487,7 @@
       "seq_no": 4,
       "scheduled_for_ist": "2026-12-19T19:30:00+05:30",
       "published_at": "",
-      "status": "PUBLISHING",
+      "status": "PREPARED",
       "hook_text": "SANATAN DHARM HI SATYA HAI",
       "source_file_name": "Sanatan dharm reel by Seller69",
       "drive_file_id": "15qKW8EUw8y_5cB4Ucajq7syXKiHD1FnK",
